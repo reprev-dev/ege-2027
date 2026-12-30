@@ -3450,6 +3450,112 @@
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
+    /* --- Cloud Sync (GitHub Gist API) --- */
+    .sync-header-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(7, 18, 15, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(167, 243, 208, 0.16);
+      box-shadow: var(--glass-specular), 0 6px 16px rgba(0, 0, 0, 0.28);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: transform 0.22s var(--ease-spring), border-color 0.22s ease, background-color 0.22s ease;
+    }
+
+    .sync-header-btn:hover {
+      border-color: rgba(110, 231, 183, 0.42);
+      background: rgba(12, 32, 26, 0.78);
+    }
+
+    .sync-header-btn:active {
+      transform: scale(0.92);
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .sync-dot.is-synced {
+      background: var(--emerald-400);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.9), 0 0 16px rgba(16, 185, 129, 0.55);
+    }
+
+    .sync-dot.is-syncing {
+      background: var(--amber-soft);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.88);
+      animation: syncDotPulse 1.1s ease-in-out infinite;
+    }
+
+    .sync-dot.is-error {
+      background: #f87171;
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.85);
+    }
+
+    @keyframes syncDotPulse {
+      0%, 100% { transform: scale(0.88); opacity: 0.7; }
+      50% { transform: scale(1.22); opacity: 1; }
+    }
+
+    .sync-status-bar {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(3, 12, 10, 0.72);
+      border: 1px solid rgba(167, 243, 208, 0.14);
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .sync-status-bar.is-error {
+      border-color: rgba(248, 113, 113, 0.42);
+      background: rgba(239, 68, 68, 0.08);
+      color: #fecaca;
+    }
+
+    .sync-status-bar.is-synced {
+      border-color: rgba(52, 211, 153, 0.3);
+      color: var(--emerald-200);
+    }
+
+    .sync-field-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .sync-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(167, 243, 208, 0.12);
+    }
+
+    .sync-switch-label {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .btn-glass:disabled {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
     /* ==========================================================================
        16. RESPONSIVE LAYOUT
        ========================================================================== */
@@ -3742,6 +3848,9 @@
       </nav>
 
       <div class="top-actions">
+        <button class="sync-header-btn" type="button" id="headerSyncStatusBtn" aria-label="Статус облачной синхронизации" title="Облако: не настроено">
+          <span class="sync-dot" id="headerSyncDot" aria-hidden="true"></span>
+        </button>
         <button class="btn-glass btn-settings magnetic" type="button" id="openSettingsBtn" aria-label="Открыть настройки">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
@@ -4809,6 +4918,45 @@
 
       <div class="modal-body">
         <div class="modal-block">
+          <div class="modal-block-title">Облачная синхронизация (GitHub Gist)</div>
+          <p class="modal-block-desc">Автоматический перенос прогресса между устройствами через файл <code style="color:var(--emerald-200);">ege-2027-data.json</code> в приватном Gist.</p>
+
+          <div class="field-group">
+            <label class="field-label" for="syncGistIdInput">Gist ID</label>
+            <input class="glass-input tabular" id="syncGistIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="Например: a1b2c3d4e5f67890abcdef1234567890" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="syncTokenInput">GitHub Token</label>
+            <input class="glass-input" id="syncTokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_..." />
+            <span class="sync-field-hint">Нужен классический токен только с правом gist. Хранится локально в браузере</span>
+          </div>
+
+          <div class="sync-switch-row">
+            <span class="sync-switch-label">Автосинхронизация</span>
+            <button class="glass-switch" type="button" role="switch" id="syncAutoSwitch" aria-checked="true" aria-label="Автосинхронизация">
+              <span class="glass-switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="sync-status-bar tabular" id="syncStatusBar" role="status" aria-live="polite">
+            <span class="sync-dot" id="syncStatusDot" aria-hidden="true"></span>
+            <span id="syncStatusText">Не настроено</span>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-glass magnetic" type="button" id="syncPushBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Сохранить в облако</span>
+            </button>
+            <button class="btn-glass magnetic" type="button" id="syncPullBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Загрузить из облака</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-block">
           <div class="modal-block-title">Экспорт данных</div>
           <p class="modal-block-desc">Сохрани резервную копию расписания, жизней, серии, отчётов, ошибок, карточек и пробников файлом JSON или скопируй строкой для переноса на телефон.</p>
           <div class="btn-row">
@@ -4982,6 +5130,8 @@
          1. CONSTANTS & STARTER DATA
          ---------------------------------------------------------------------- */
       const STORAGE_KEY = 'ege2027_platform_state_v1';
+      const SYNC_CONFIG_KEY = 'ege2027_gist_sync_config_v1';
+      const GIST_FILENAME = 'ege-2027-data.json';
       const COUNTDOWN_TOTAL_DAYS = 273;
       const ERROR_INTERVALS = [1, 3, 7, 14];
       const CARD_INTERVALS = [1, 3, 7, 14];
@@ -5178,6 +5328,7 @@
         const today = getTodayLocal();
         return {
           version: 1,
+          updatedAt: 0,
           weekStartKey: getWeekStartKey(today),
           hearts: 3,
           streak: 0,
@@ -5313,6 +5464,7 @@
 
           const merged = {
             version: 1,
+            updatedAt: typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : 0,
             weekStartKey: typeof parsed.weekStartKey === 'string' ? parsed.weekStartKey : base.weekStartKey,
             hearts: typeof parsed.hearts === 'number' ? Math.max(0, Math.min(3, parsed.hearts)) : 3,
             streak: typeof parsed.streak === 'number' ? Math.max(0, parsed.streak) : 0,
@@ -5337,11 +5489,35 @@
         }
       }
 
-      function saveState() {
+      // Собирает строго учебные данные без секретов облачной синхронизации
+      function getExportableState() {
+        return {
+          version: 1,
+          updatedAt: typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0,
+          weekStartKey: state.weekStartKey,
+          hearts: state.hearts,
+          streak: state.streak,
+          badDayDate: state.badDayDate,
+          schedule: state.schedule,
+          dayLogs: state.dayLogs,
+          mocks: Array.isArray(state.mocks) ? state.mocks : [],
+          errors: Array.isArray(state.errors) ? state.errors : [],
+          cards: Array.isArray(state.cards) ? state.cards : []
+        };
+      }
+
+      function saveState(options) {
+        const opts = options || {};
+        if (!opts.skipTimestamp) {
+          state.updatedAt = Date.now();
+        }
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(getExportableState()));
         } catch (err) {
           showToast('Не удалось сохранить состояние в localStorage', true);
+        }
+        if (!opts.skipCloudPush) {
+          scheduleCloudPush();
         }
       }
 
@@ -7810,6 +7986,7 @@
       }
 
       document.getElementById('openSettingsBtn').addEventListener('click', () => openModal('settingsModal'));
+      document.getElementById('headerSyncStatusBtn').addEventListener('click', () => openModal('settingsModal'));
 
       document.querySelectorAll('[data-close-modal]').forEach(btn => {
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
@@ -7835,7 +8012,7 @@
 
       document.getElementById('downloadJsonBtn').addEventListener('click', () => {
         try {
-          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const blob = new Blob([JSON.stringify(getExportableState(), null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -7851,7 +8028,7 @@
       });
 
       document.getElementById('copyJsonBtn').addEventListener('click', () => {
-        const jsonString = JSON.stringify(state);
+        const jsonString = JSON.stringify(getExportableState());
         const label = document.getElementById('copyJsonLabel');
 
         const markCopied = () => {
@@ -7883,6 +8060,31 @@
         }
       });
 
+      function applyParsedStateObject(parsed) {
+        return {
+          version: 1,
+          updatedAt: typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : Date.now(),
+          weekStartKey: typeof parsed.weekStartKey === 'string' ? parsed.weekStartKey : getWeekStartKey(getTodayLocal()),
+          hearts: typeof parsed.hearts === 'number' ? Math.max(0, Math.min(3, parsed.hearts)) : 3,
+          streak: typeof parsed.streak === 'number' ? Math.max(0, parsed.streak) : 0,
+          badDayDate: typeof parsed.badDayDate === 'string' ? parsed.badDayDate : null,
+          schedule: parsed.schedule,
+          dayLogs: parsed.dayLogs && typeof parsed.dayLogs === 'object' ? parsed.dayLogs : {},
+          mocks: sanitizeMocksArray(parsed.mocks),
+          errors: sanitizeErrorsArray(parsed.errors),
+          cards: sanitizeCardsArray(parsed.cards)
+        };
+      }
+
+      function rerenderAllViews() {
+        renderOverview();
+        renderScheduleTab();
+        renderMocksTab();
+        renderErrorsTab();
+        renderCardsTab(true);
+        renderCountdownBar();
+      }
+
       function importStateFromString(rawText) {
         try {
           const parsed = JSON.parse(rawText.trim());
@@ -7890,26 +8092,10 @@
             showToast('Неверный формат JSON для платформы ЕГЭ-2027', true);
             return;
           }
-          state = {
-            version: 1,
-            weekStartKey: typeof parsed.weekStartKey === 'string' ? parsed.weekStartKey : getWeekStartKey(getTodayLocal()),
-            hearts: typeof parsed.hearts === 'number' ? Math.max(0, Math.min(3, parsed.hearts)) : 3,
-            streak: typeof parsed.streak === 'number' ? Math.max(0, parsed.streak) : 0,
-            badDayDate: typeof parsed.badDayDate === 'string' ? parsed.badDayDate : null,
-            schedule: parsed.schedule,
-            dayLogs: parsed.dayLogs && typeof parsed.dayLogs === 'object' ? parsed.dayLogs : {},
-            mocks: sanitizeMocksArray(parsed.mocks),
-            errors: sanitizeErrorsArray(parsed.errors),
-            cards: sanitizeCardsArray(parsed.cards)
-          };
+          state = applyParsedStateObject(parsed);
           selectedSlotId = null;
           saveState();
-          renderOverview();
-          renderScheduleTab();
-          renderMocksTab();
-          renderErrorsTab();
-          renderCardsTab(true);
-          renderCountdownBar();
+          rerenderAllViews();
           document.getElementById('importJsonArea').value = '';
           closeModal('settingsModal');
           showToast('Данные успешно импортированы');
@@ -7952,6 +8138,337 @@
         renderDiscipline();
         showToast('Жизни недели восстановлены (3/3)');
       });
+
+      /* ----------------------------------------------------------------------
+         12B. GITHUB GIST CLOUD SYNC (SEPARATE CREDENTIALS, DEBOUNCED PUSH, SAFE PULL)
+         ---------------------------------------------------------------------- */
+      let syncConfig = loadSyncConfig();
+      let syncDebounceTimer = null;
+      let isCloudSyncing = false;
+      let pendingCloudPush = false;
+
+      function loadSyncConfig() {
+        try {
+          const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+          if (!raw) return { gistId: '', token: '', autoSync: true };
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return { gistId: '', token: '', autoSync: true };
+          return {
+            gistId: typeof parsed.gistId === 'string' ? parsed.gistId.trim() : '',
+            token: typeof parsed.token === 'string' ? parsed.token.trim() : '',
+            autoSync: parsed.autoSync !== false
+          };
+        } catch (err) {
+          return { gistId: '', token: '', autoSync: true };
+        }
+      }
+
+      function saveSyncConfig() {
+        try {
+          localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({
+            gistId: syncConfig.gistId.trim(),
+            token: syncConfig.token.trim(),
+            autoSync: Boolean(syncConfig.autoSync)
+          }));
+        } catch (err) {
+          showToast('Не удалось сохранить настройки синхронизации', true);
+        }
+      }
+
+      function hasSyncCredentials() {
+        return Boolean(syncConfig.gistId && syncConfig.token);
+      }
+
+      function formatSyncTime(dateObj) {
+        const d = dateObj || new Date();
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
+
+      function setSyncStatus(kind, message) {
+        const statusBar = document.getElementById('syncStatusBar');
+        const statusDot = document.getElementById('syncStatusDot');
+        const statusText = document.getElementById('syncStatusText');
+        const headerDot = document.getElementById('headerSyncDot');
+        const headerBtn = document.getElementById('headerSyncStatusBtn');
+
+        const dotClass = kind === 'synced' ? 'is-synced' : (kind === 'syncing' ? 'is-syncing' : (kind === 'error' ? 'is-error' : ''));
+
+        if (statusBar) {
+          statusBar.classList.toggle('is-synced', kind === 'synced');
+          statusBar.classList.toggle('is-error', kind === 'error');
+        }
+        if (statusDot) {
+          statusDot.className = 'sync-dot' + (dotClass ? ' ' + dotClass : '');
+        }
+        if (statusText) {
+          statusText.textContent = message;
+        }
+        if (headerDot) {
+          headerDot.className = 'sync-dot' + (dotClass ? ' ' + dotClass : '');
+        }
+        if (headerBtn) {
+          headerBtn.title = `Облако: ${message}`;
+          headerBtn.setAttribute('aria-label', `Статус облачной синхронизации: ${message}`);
+        }
+      }
+
+      function setSyncButtonsDisabled(disabled) {
+        const pushBtn = document.getElementById('syncPushBtn');
+        const pullBtn = document.getElementById('syncPullBtn');
+        if (pushBtn) pushBtn.disabled = disabled;
+        if (pullBtn) pullBtn.disabled = disabled;
+      }
+
+      function renderSyncConfigUI() {
+        const gistInput = document.getElementById('syncGistIdInput');
+        const tokenInput = document.getElementById('syncTokenInput');
+        const autoSwitch = document.getElementById('syncAutoSwitch');
+
+        if (gistInput) gistInput.value = syncConfig.gistId;
+        if (tokenInput) tokenInput.value = syncConfig.token;
+        if (autoSwitch) autoSwitch.setAttribute('aria-checked', String(Boolean(syncConfig.autoSync)));
+
+        if (!hasSyncCredentials()) {
+          setSyncStatus('idle', 'Не настроено');
+        } else if (!syncConfig.autoSync) {
+          setSyncStatus('idle', 'Готово (автосинхронизация выкл.)');
+        } else {
+          setSyncStatus('idle', 'Подключено · ожидание синхронизации');
+        }
+      }
+
+      function formatGistHttpError(status) {
+        if (status === 401) return 'Ошибка авторизации (401): проверь GitHub Token';
+        if (status === 403) return 'Доступ запрещён (403): нужно право gist';
+        if (status === 404) return 'Gist не найден (404): проверь Gist ID';
+        if (status === 422) return 'Некорректные данные Gist (422)';
+        return `Ошибка GitHub API (HTTP ${status})`;
+      }
+
+      function scheduleCloudPush() {
+        if (!hasSyncCredentials() || !syncConfig.autoSync) return;
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          pushToGist({ manual: false });
+        }, 2000);
+      }
+
+      async function pushToGist(options) {
+        const opts = options || {};
+        if (!hasSyncCredentials()) {
+          if (opts.manual) showToast('Заполни Gist ID и GitHub Token', true);
+          return false;
+        }
+
+        if (isCloudSyncing) {
+          pendingCloudPush = true;
+          return false;
+        }
+
+        clearTimeout(syncDebounceTimer);
+        isCloudSyncing = true;
+        setSyncButtonsDisabled(true);
+        setSyncStatus('syncing', 'Сохранение...');
+
+        try {
+          if (!state.updatedAt || state.updatedAt <= 0) {
+            state.updatedAt = Date.now();
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(getExportableState()));
+            } catch (e) { /* ignore storage quota edge */ }
+          }
+
+          const payload = getExportableState();
+          const response = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+            method: 'PATCH',
+            headers: {
+              'Authorization': `Bearer ${syncConfig.token}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              files: {
+                [GIST_FILENAME]: {
+                  content: JSON.stringify(payload, null, 2)
+                }
+              }
+            })
+          });
+
+          if (!response.ok) {
+            throw new Error(formatGistHttpError(response.status));
+          }
+
+          const timeStr = formatSyncTime(new Date());
+          setSyncStatus('synced', `Синхронизировано в ${timeStr}`);
+          if (opts.manual) showToast(`Сохранено в облако (${timeStr})`);
+          return true;
+        } catch (err) {
+          const msg = err && err.message ? err.message : 'Ошибка сети при сохранении';
+          setSyncStatus('error', msg);
+          if (opts.manual) showToast(msg, true);
+          return false;
+        } finally {
+          isCloudSyncing = false;
+          setSyncButtonsDisabled(false);
+          if (pendingCloudPush) {
+            pendingCloudPush = false;
+            scheduleCloudPush();
+          }
+        }
+      }
+
+      async function pullFromGist(options) {
+        const opts = options || {};
+        if (!hasSyncCredentials()) {
+          if (opts.manual) showToast('Заполни Gist ID и GitHub Token', true);
+          return false;
+        }
+
+        if (isCloudSyncing) return false;
+        isCloudSyncing = true;
+        setSyncButtonsDisabled(true);
+        setSyncStatus('syncing', 'Загрузка...');
+
+        try {
+          const response = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+            method: 'GET',
+            cache: 'no-store',
+            headers: {
+              'Authorization': `Bearer ${syncConfig.token}`,
+              'Accept': 'application/vnd.github+json'
+            }
+          });
+
+          if (!response.ok) {
+            throw new Error(formatGistHttpError(response.status));
+          }
+
+          const gist = await response.json();
+          const fileObj = gist && gist.files ? gist.files[GIST_FILENAME] : null;
+
+          if (!fileObj) {
+            setSyncStatus('idle', 'В Gist ещё нет файла ege-2027-data.json');
+            if (opts.manual) showToast('В Gist нет файла ege-2027-data.json — локальные данные сохранены', true);
+            return false;
+          }
+
+          let rawContent = typeof fileObj.content === 'string' ? fileObj.content : '';
+          if (fileObj.truncated && fileObj.raw_url) {
+            const rawRes = await fetch(fileObj.raw_url, { cache: 'no-store' });
+            if (rawRes.ok) rawContent = await rawRes.text();
+          }
+
+          const trimmed = rawContent.trim();
+          if (!trimmed || trimmed === '{}') {
+            setSyncStatus('idle', 'Облако пусто — локальные данные сохранены');
+            if (opts.manual) showToast('Файл в Gist пуст — локальные данные не изменены', true);
+            return false;
+          }
+
+          let remote = null;
+          try {
+            remote = JSON.parse(trimmed);
+          } catch (parseErr) {
+            throw new Error('Повреждённый JSON в файле Gist');
+          }
+
+          // Защита от пустого Gist: без валидного updatedAt и расписания не затираем локальные данные
+          const hasValidRemoteData = Boolean(
+            remote &&
+            typeof remote === 'object' &&
+            typeof remote.updatedAt === 'number' &&
+            Number.isFinite(remote.updatedAt) &&
+            remote.updatedAt > 0 &&
+            Array.isArray(remote.schedule) &&
+            remote.schedule.length === 7
+          );
+
+          if (!hasValidRemoteData) {
+            setSyncStatus('idle', 'В облаке нет данных (updatedAt) — локальные сохранены');
+            if (opts.manual) showToast('В Gist нет валидных данных — локальные данные не затёрты', true);
+            return false;
+          }
+
+          const localUpdatedAt = typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
+          const shouldApply = opts.manual || remote.updatedAt > localUpdatedAt;
+
+          if (shouldApply) {
+            state = applyParsedStateObject(remote);
+            state.updatedAt = remote.updatedAt;
+            selectedSlotId = null;
+            recalculateStreak();
+            saveState({ skipTimestamp: true, skipCloudPush: true });
+            rerenderAllViews();
+          }
+
+          const timeStr = formatSyncTime(new Date());
+          setSyncStatus('synced', `Синхронизировано в ${timeStr}`);
+          if (opts.manual) {
+            showToast(`Данные загружены из облака (${timeStr})`);
+          } else if (shouldApply) {
+            showToast('Данные обновлены из облака');
+          }
+          return true;
+        } catch (err) {
+          const msg = err && err.message ? err.message : 'Ошибка сети при загрузке';
+          setSyncStatus('error', msg);
+          if (opts.manual) showToast(msg, true);
+          return false;
+        } finally {
+          isCloudSyncing = false;
+          setSyncButtonsDisabled(false);
+        }
+      }
+
+      function initSyncControls() {
+        const gistInput = document.getElementById('syncGistIdInput');
+        const tokenInput = document.getElementById('syncTokenInput');
+        const autoSwitch = document.getElementById('syncAutoSwitch');
+        const pushBtn = document.getElementById('syncPushBtn');
+        const pullBtn = document.getElementById('syncPullBtn');
+
+        renderSyncConfigUI();
+
+        const handleCredentialsChange = () => {
+          const hadCreds = hasSyncCredentials();
+          syncConfig.gistId = gistInput.value.trim();
+          syncConfig.token = tokenInput.value.trim();
+          if (!hadCreds && hasSyncCredentials()) {
+            syncConfig.autoSync = true;
+            autoSwitch.setAttribute('aria-checked', 'true');
+          }
+          saveSyncConfig();
+          if (!hasSyncCredentials()) {
+            clearTimeout(syncDebounceTimer);
+            setSyncStatus('idle', 'Не настроено');
+          } else if (!syncConfig.autoSync) {
+            setSyncStatus('idle', 'Готово (автосинхронизация выкл.)');
+          } else {
+            setSyncStatus('idle', 'Подключено · готово к синхронизации');
+          }
+        };
+
+        gistInput.addEventListener('input', handleCredentialsChange);
+        tokenInput.addEventListener('input', handleCredentialsChange);
+
+        autoSwitch.addEventListener('click', () => {
+          syncConfig.autoSync = !syncConfig.autoSync;
+          autoSwitch.setAttribute('aria-checked', String(syncConfig.autoSync));
+          saveSyncConfig();
+          if (!syncConfig.autoSync) {
+            clearTimeout(syncDebounceTimer);
+            setSyncStatus('idle', hasSyncCredentials() ? 'Автосинхронизация выключена' : 'Не настроено');
+            showToast('Автосинхронизация выключена');
+          } else {
+            setSyncStatus('idle', hasSyncCredentials() ? 'Автосинхронизация включена' : 'Не настроено');
+            showToast('Автосинхронизация включена');
+          }
+        });
+
+        pushBtn.addEventListener('click', () => pushToGist({ manual: true }));
+        pullBtn.addEventListener('click', () => pullFromGist({ manual: true }));
+      }
 
       /* ----------------------------------------------------------------------
          13. MICRO-INTERACTIONS: SPOTLIGHT, TILT, RIPPLE, CUSTOM CURSOR
@@ -8211,6 +8728,7 @@
         try {
           initGlassSelects();
           initNumberSteppers();
+          initSyncControls();
           recalculateStreak();
           renderOverview();
           renderMocksTab();
@@ -8221,6 +8739,10 @@
           bindMagneticAndRipple();
           initCustomCursor();
           initLivingCanvas();
+
+          if (hasSyncCredentials() && syncConfig.autoSync) {
+            pullFromGist({ manual: false });
+          }
 
           const syncNav = () => {
             const currentActive = document.querySelector('.nav-tab.is-active');
